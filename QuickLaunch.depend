@@ -1,0 +1,57 @@
+# depslib dependency file v1.0
+1782473773 source:d:\project\quicklaunch\quicklaunch\main.cpp
+	<windows.h>
+	<shellapi.h>
+	<commctrl.h>
+	"TrayIcon.h"
+	"LauncherWindow.h"
+	"Config.h"
+	"resource.h"
+
+1782470517 d:\project\quicklaunch\quicklaunch\trayicon.h
+	<windows.h>
+	<shellapi.h>
+
+1782473833 d:\project\quicklaunch\quicklaunch\launcherwindow.h
+	<windows.h>
+	<string>
+	<vector>
+	"LauncherItem.h"
+
+1782470122 d:\project\quicklaunch\quicklaunch\launcheritem.h
+	<windows.h>
+	<string>
+
+1782473733 d:\project\quicklaunch\quicklaunch\config.h
+	<windows.h>
+	<string>
+	<vector>
+	"LauncherItem.h"
+
+1782470527 source:d:\project\quicklaunch\quicklaunch\trayicon.cpp
+	"TrayIcon.h"
+	"Config.h"
+
+1782473744 source:d:\project\quicklaunch\quicklaunch\config.cpp
+	"Config.h"
+	<cstdio>
+	<iostream>
+	<algorithm>
+	<cwctype>
+	<sstream>
+
+1782473787 source:d:\project\quicklaunch\quicklaunch\launcherwindow.cpp
+	"LauncherWindow.h"
+	"Config.h"
+	<commctrl.h>
+	<shellapi.h>
+	<windowsx.h>
+	<cwctype>
+	<shlobj.h>
+	<algorithm>
+
+1782465969 source:d:\project\quicklaunch\quicklaunch\resources.rc
+	"resource.h"
+
+1782465701 d:\project\quicklaunch\quicklaunch\resource.h
+

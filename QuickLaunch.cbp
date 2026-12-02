@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes" ?>
+<CodeBlocks_project_file>
+	<FileVersion major="1" minor="6" />
+	<Project>
+		<Option title="QuickLaunch" />
+		<Option pch_mode="2" />
+		<Option compiler="gcc-mingw32" />
+		<Build>
+			<Target title="Debug">
+				<Option output="bin/Debug/QuickLaunch" prefix_auto="1" extension_auto="1" />
+				<Option object_output="obj/Debug/" />
+				<Option type="0" />
+				<Option compiler="gcc-mingw32" />
+			</Target>
+			<Target title="Release">
+				<Option output="bin/Release/QuickLaunch" prefix_auto="1" extension_auto="1" />
+				<Option object_output="obj/Release/" />
+				<Option type="0" />
+				<Option compiler="gcc-mingw32" />
+			</Target>
+		</Build>
+		<Linker>
+			<Add library="gdi32" />
+			<Add library="user32" />
+			<Add library="kernel32" />
+			<Add library="comctl32" />
+			<Add library="ole32" />
+			<Add library="comdlg32" />
+		</Linker>
+		<Unit filename="Config.cpp" />
+		<Unit filename="Config.h" />
+		<Unit filename="LauncherItem.h" />
+		<Unit filename="LauncherWindow.cpp" />
+		<Unit filename="LauncherWindow.h" />
+		<Unit filename="TrayIcon.cpp" />
+		<Unit filename="TrayIcon.h" />
+		<Unit filename="main.cpp" />
+		<Unit filename="resource.h" />
+		<Unit filename="resources.rc" />
+		<Extensions />
+	</Project>
+</CodeBlocks_project_file>

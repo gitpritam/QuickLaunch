@@ -1,14 +1,14 @@
 ﻿Software|HWMonitor_x64.exe|E:\Software\HWMonitor\HWMonitor_x64.exe|0|71
 Software|sqldeveloper.exe|E:\Software\sqldeveloper\sqldeveloper.exe|0|36
-Antigravity WorkSpace|frontend_stock_and_rake.code-workspace|E:\Office-Transendence\Vigilance Rake stock transit videography\project\frontend\frontend_stock_and_rake.code-workspace|0|25
-Antigravity WorkSpace|frontend_ems.code-workspace|E:\Office-Transendence\Vigilance Asansole Exprense Tracker\Project\frontend_ems.code-workspace|0|12
-Antigravity WorkSpace|backend_ems.code-workspace|E:\Office-Transendence\Vigilance Asansole Exprense Tracker\Project\backend_ems.code-workspace|0|7
-Antigravity WorkSpace|admin_frontned-SKD LUMINA.code-workspace|D:\Project\Utsab\SKD LUMINA\admin_frontned-SKD LUMINA.code-workspace|0|6
-Antigravity WorkSpace|backend-SKD LUMINA.code-workspace|D:\Project\Utsab\SKD LUMINA\backend-SKD LUMINA.code-workspace|0|4
-Antigravity WorkSpace|Expense Management App__backend.code-workspace|D:\Project\web\Expense Management App\Expense Management App__backend.code-workspace|0|4
-Antigravity WorkSpace|ems_app.code-workspace|E:\Office-Transendence\Vigilance Asansole Exprense Tracker\Project\ems_app.code-workspace|0|3
-Antigravity WorkSpace|TSC-WEB-NEXT.code-workspace|E:\Office-Transendence\TSC-WEB\TSC-WEB-NEXT.code-workspace|0|2
-Antigravity WorkSpace|expenses_management_expo_app.code-workspace|D:\Project\web\Expense Management App\expenses_management_expo_app.code-workspace|0|1
+Antigravity|frontend_stock_and_rake.code-workspace|E:\Office-Transendence\Vigilance Rake stock transit videography\project\frontend\frontend_stock_and_rake.code-workspace|0|25
+Antigravity|frontend_ems.code-workspace|E:\Office-Transendence\Vigilance Asansole Exprense Tracker\Project\frontend_ems.code-workspace|0|12
+Antigravity|backend_ems.code-workspace|E:\Office-Transendence\Vigilance Asansole Exprense Tracker\Project\backend_ems.code-workspace|0|7
+Antigravity|admin_frontned-SKD LUMINA.code-workspace|D:\Project\Utsab\SKD LUMINA\admin_frontned-SKD LUMINA.code-workspace|0|6
+Antigravity|backend-SKD LUMINA.code-workspace|D:\Project\Utsab\SKD LUMINA\backend-SKD LUMINA.code-workspace|0|4
+Antigravity|Expense Management App__backend.code-workspace|D:\Project\web\Expense Management App\Expense Management App__backend.code-workspace|0|4
+Antigravity|ems_app.code-workspace|E:\Office-Transendence\Vigilance Asansole Exprense Tracker\Project\ems_app.code-workspace|0|3
+Antigravity|TSC-WEB-NEXT.code-workspace|E:\Office-Transendence\TSC-WEB\TSC-WEB-NEXT.code-workspace|0|2
+Antigravity|expenses_management_expo_app.code-workspace|D:\Project\web\Expense Management App\expenses_management_expo_app.code-workspace|0|1
 A|f|C|0|0
 A|C|C|0|0
 A|f|C|0|0
@@ -16,4 +16,4 @@ A|P|C|0|0
 A|A|C|0|0
 A|C|C|0|0
 Software|InkscapePortable.exe|E:\Software\InkscapePortable\InkscapePortable.exe|0|0
-Antigravity WorkSpace|CarePlus-Polyclinic.code-workspace|E:\Office-Transendence\TSC-Clinic\CarePlus-Polyclinic.code-workspace|0|0
+Antigravity|CarePlus-Polyclinic.code-workspace|E:\Office-Transendence\TSC-Clinic\CarePlus-Polyclinic.code-workspace|0|0

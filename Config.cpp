@@ -1,15 +1,83 @@
 #include "Config.h"
 #include <cstdio>
-#include <iostream>
 #include <algorithm>
 #include <cwctype>
 #include <sstream>
+#include <shlobj.h>
+
+std::wstring Config::GetExecutablePath() {
+    std::wstring path(MAX_PATH, L'\0');
+    for (;;) {
+        DWORD len = GetModuleFileNameW(nullptr, &path[0], (DWORD)path.size());
+        if (len == 0) {
+            return L"";
+        }
+        if (len < path.size() - 1) {
+            path.resize(len);
+            return path;
+        }
+        if (path.size() >= 32768) {
+            path.resize(len);
+            return path;
+        }
+        path.resize(path.size() * 2);
+    }
+}
 
 std::wstring Config::GetAppDirectory() {
-    wchar_t buffer[MAX_PATH];
-    GetModuleFileNameW(NULL, buffer, MAX_PATH);
-    std::wstring::size_type pos = std::wstring(buffer).find_last_of(L"\\/");
-    return std::wstring(buffer).substr(0, pos);
+    std::wstring exePath = GetExecutablePath();
+    std::wstring::size_type pos = exePath.find_last_of(L"\\/");
+    if (pos == std::wstring::npos) {
+        return L".";
+    }
+    return exePath.substr(0, pos);
+}
+
+static bool IsDirectoryWritable(const std::wstring& dir) {
+    std::wstring probe = dir + L"\\.ql_write_test.tmp";
+    HANDLE hFile = CreateFileW(
+        probe.c_str(),
+        GENERIC_WRITE,
+        0,
+        nullptr,
+        CREATE_ALWAYS,
+        FILE_ATTRIBUTE_HIDDEN | FILE_FLAG_DELETE_ON_CLOSE,
+        nullptr
+    );
+    if (hFile != INVALID_HANDLE_VALUE) {
+        CloseHandle(hFile);
+        return true;
+    }
+    return false;
+}
+
+std::wstring Config::GetConfigDirectory() {
+    static std::wstring cachedDir;
+    if (!cachedDir.empty()) {
+        return cachedDir;
+    }
+
+    std::wstring appDir = GetAppDirectory();
+    std::wstring portableTxt = appDir + L"\\launcher.txt";
+    std::wstring portableIni = appDir + L"\\settings.ini";
+
+    // Preserve portable behavior when config already sits next to the executable and is writable
+    if ((PathExists(portableTxt) || PathExists(portableIni)) && IsDirectoryWritable(appDir)) {
+        cachedDir = appDir;
+        return cachedDir;
+    }
+
+    wchar_t appDataPath[MAX_PATH] = {};
+    if (SUCCEEDED(SHGetFolderPathW(nullptr, CSIDL_APPDATA, nullptr, SHGFP_TYPE_CURRENT, appDataPath))) {
+        std::wstring configDir = std::wstring(appDataPath) + L"\\QuickLaunch";
+        if (CreateDirectoryW(configDir.c_str(), nullptr) || GetLastError() == ERROR_ALREADY_EXISTS) {
+            cachedDir = configDir;
+            return cachedDir;
+        }
+    }
+
+    cachedDir = appDir;
+    return cachedDir;
 }
 
 bool Config::PathExists(const std::wstring& path) {
@@ -17,18 +85,26 @@ bool Config::PathExists(const std::wstring& path) {
     return (attrib != INVALID_FILE_ATTRIBUTES);
 }
 
-std::wstring ConvertToWString(const std::string& str) {
-    if (str.empty()) return L"";
-    int size_needed = MultiByteToWideChar(CP_UTF8, 0, &str[0], (int)str.size(), NULL, 0);
-    std::wstring wstrTo(size_needed, 0);
-    MultiByteToWideChar(CP_UTF8, 0, &str[0], (int)str.size(), &wstrTo[0], size_needed);
-    return wstrTo;
+static bool ReadFullLine(FILE* f, std::wstring& outLine) {
+    outLine.clear();
+    wchar_t chunk[1024];
+    bool readAny = false;
+    while (fgetws(chunk, _countof(chunk), f)) {
+        readAny = true;
+        outLine += chunk;
+        if (!outLine.empty() && outLine.back() == L'\n') {
+            break;
+        }
+    }
+    while (!outLine.empty() && (outLine.back() == L'\n' || outLine.back() == L'\r')) {
+        outLine.pop_back();
+    }
+    return readAny;
 }
 
 std::vector<LauncherItem> Config::LoadLauncherItems() {
     std::vector<LauncherItem> items;
-    std::wstring appDir = GetAppDirectory();
-    std::wstring txtPath = appDir + L"\\launcher.txt";
+    std::wstring txtPath = GetConfigDirectory() + L"\\launcher.txt";
 
     FILE* f = nullptr;
     if (_wfopen_s(&f, txtPath.c_str(), L"r, ccs=UTF-8") != 0 || !f) {
@@ -42,12 +118,8 @@ std::vector<LauncherItem> Config::LoadLauncherItems() {
     }
 
     if (f) {
-        wchar_t line[1024];
-        while (fgetws(line, 1024, f)) {
-            std::wstring wline(line);
-            while (!wline.empty() && (wline.back() == L'\n' || wline.back() == L'\r')) {
-                wline.pop_back();
-            }
+        std::wstring wline;
+        while (ReadFullLine(f, wline)) {
             if (wline.empty()) continue;
 
             std::vector<std::wstring> tokens;
@@ -88,8 +160,7 @@ std::vector<LauncherItem> Config::LoadLauncherItems() {
 }
 
 bool Config::SaveLauncherItems(const std::vector<LauncherItem>& items) {
-    std::wstring appDir = GetAppDirectory();
-    std::wstring txtPath = appDir + L"\\launcher.txt";
+    std::wstring txtPath = GetConfigDirectory() + L"\\launcher.txt";
 
     FILE* f = nullptr;
     if (_wfopen_s(&f, txtPath.c_str(), L"w, ccs=UTF-8") == 0 && f) {
@@ -103,39 +174,49 @@ bool Config::SaveLauncherItems(const std::vector<LauncherItem>& items) {
     return false;
 }
 
+static int ReadIniInt(const wchar_t* section, const wchar_t* key, int defaultVal, const std::wstring& iniPath) {
+    wchar_t buf[64] = {};
+    DWORD len = GetPrivateProfileStringW(section, key, L"", buf, _countof(buf), iniPath.c_str());
+    if (len == 0) {
+        return defaultVal;
+    }
+    wchar_t* endPtr = nullptr;
+    long parsed = std::wcstol(buf, &endPtr, 10);
+    if (endPtr == buf) {
+        return defaultVal;
+    }
+    return (int)parsed;
+}
+
 void Config::LoadSettings(int& x, int& y, int& w, int& h, std::wstring& theme) {
-    std::wstring appDir = GetAppDirectory();
-    std::wstring iniPath = appDir + L"\\settings.ini";
+    std::wstring iniPath = GetConfigDirectory() + L"\\settings.ini";
 
-    // Set defaults
-    x = CW_USEDEFAULT;
-    y = CW_USEDEFAULT;
-    w = 350;
-    h = 500;
-    theme = L"Dark";
+    x = ReadIniInt(L"Window", L"X", CW_USEDEFAULT, iniPath);
+    y = ReadIniInt(L"Window", L"Y", CW_USEDEFAULT, iniPath);
+    w = ReadIniInt(L"Window", L"Width", 400, iniPath);
+    h = ReadIniInt(L"Window", L"Height", 560, iniPath);
 
-    x = GetPrivateProfileIntW(L"Window", L"X", CW_USEDEFAULT, iniPath.c_str());
-    y = GetPrivateProfileIntW(L"Window", L"Y", CW_USEDEFAULT, iniPath.c_str());
-    w = GetPrivateProfileIntW(L"Window", L"Width", 350, iniPath.c_str());
-    h = GetPrivateProfileIntW(L"Window", L"Height", 500, iniPath.c_str());
+    if (w < 300) w = 400;
+    if (h < 340) h = 560;
 
-    wchar_t themeBuf[64];
-    GetPrivateProfileStringW(L"Theme", L"Name", L"Dark", themeBuf, 64, iniPath.c_str());
+    wchar_t themeBuf[64] = {};
+    GetPrivateProfileStringW(L"Theme", L"Name", L"Dark", themeBuf, _countof(themeBuf), iniPath.c_str());
     theme = themeBuf;
 }
 
 void Config::SaveSettings(int x, int y, int w, int h, const std::wstring& theme) {
-    std::wstring appDir = GetAppDirectory();
-    std::wstring iniPath = appDir + L"\\settings.ini";
+    std::wstring iniPath = GetConfigDirectory() + L"\\settings.ini";
 
-    WritePrivateProfileStringW(L"Window", L"X", std::to_wstring(x).c_str(), iniPath.c_str());
-    WritePrivateProfileStringW(L"Window", L"Y", std::to_wstring(y).c_str(), iniPath.c_str());
+    if (x != CW_USEDEFAULT && y != CW_USEDEFAULT) {
+        WritePrivateProfileStringW(L"Window", L"X", std::to_wstring(x).c_str(), iniPath.c_str());
+        WritePrivateProfileStringW(L"Window", L"Y", std::to_wstring(y).c_str(), iniPath.c_str());
+    }
     WritePrivateProfileStringW(L"Window", L"Width", std::to_wstring(w).c_str(), iniPath.c_str());
     WritePrivateProfileStringW(L"Window", L"Height", std::to_wstring(h).c_str(), iniPath.c_str());
     WritePrivateProfileStringW(L"Theme", L"Name", theme.c_str(), iniPath.c_str());
 }
 
-UINT ParseModifier(const std::wstring& str) {
+static UINT ParseModifier(const std::wstring& str) {
     UINT mod = 0;
     std::wstring lower = str;
     std::transform(lower.begin(), lower.end(), lower.begin(), ::towlower);
@@ -154,7 +235,7 @@ UINT ParseModifier(const std::wstring& str) {
     return mod;
 }
 
-UINT ParseKey(const std::wstring& str) {
+static UINT ParseKey(const std::wstring& str) {
     std::wstring lower = str;
     std::transform(lower.begin(), lower.end(), lower.begin(), ::towlower);
     if (lower == L"space") return VK_SPACE;
@@ -176,36 +257,35 @@ UINT ParseKey(const std::wstring& str) {
             return VK_F1 + (num - 1);
         }
     }
-    return VK_SPACE; // Default fallback
+    return VK_SPACE;
 }
 
 void Config::LoadHotkey(UINT& modifiers, UINT& vk) {
-    std::wstring appDir = GetAppDirectory();
-    std::wstring iniPath = appDir + L"\\settings.ini";
+    std::wstring iniPath = GetConfigDirectory() + L"\\settings.ini";
 
-    wchar_t modBuf[128];
-    GetPrivateProfileStringW(L"Hotkey", L"Modifiers", L"Control", modBuf, 128, iniPath.c_str());
-    modifiers = ParseModifier(modBuf);
-
-    wchar_t keyBuf[128];
-    GetPrivateProfileStringW(L"Hotkey", L"Key", L"Space", keyBuf, 128, iniPath.c_str());
-    vk = ParseKey(keyBuf);
-
-    // Write defaults to settings.ini if they don't exist
-    FILE* f = nullptr;
-    if (_wfopen_s(&f, iniPath.c_str(), L"r") != 0 || !f) {
+    wchar_t modBuf[128] = {};
+    DWORD modLen = GetPrivateProfileStringW(L"Hotkey", L"Modifiers", L"", modBuf, _countof(modBuf), iniPath.c_str());
+    if (modLen == 0) {
+        modifiers = MOD_CONTROL;
         WritePrivateProfileStringW(L"Hotkey", L"Modifiers", L"Control", iniPath.c_str());
+    } else {
+        modifiers = ParseModifier(modBuf);
+    }
+
+    wchar_t keyBuf[128] = {};
+    DWORD keyLen = GetPrivateProfileStringW(L"Hotkey", L"Key", L"", keyBuf, _countof(keyBuf), iniPath.c_str());
+    if (keyLen == 0) {
+        vk = VK_SPACE;
         WritePrivateProfileStringW(L"Hotkey", L"Key", L"Space", iniPath.c_str());
     } else {
-        fclose(f);
+        vk = ParseKey(keyBuf);
     }
 }
 
 void Config::SaveHotkey(UINT modifiers, UINT vk) {
-    std::wstring appDir = GetAppDirectory();
-    std::wstring iniPath = appDir + L"\\settings.ini";
+    std::wstring iniPath = GetConfigDirectory() + L"\\settings.ini";
 
-    std::wstring modStr = L"";
+    std::wstring modStr;
     if (modifiers & MOD_CONTROL) modStr += L"Control+";
     if (modifiers & MOD_ALT) modStr += L"Alt+";
     if (modifiers & MOD_SHIFT) modStr += L"Shift+";
@@ -233,15 +313,14 @@ void Config::SaveHotkey(UINT modifiers, UINT vk) {
 }
 
 void Config::LoadProfiles(std::vector<std::wstring>& profiles, std::wstring& activeProfile) {
-    std::wstring appDir = GetAppDirectory();
-    std::wstring iniPath = appDir + L"\\settings.ini";
+    std::wstring iniPath = GetConfigDirectory() + L"\\settings.ini";
 
-    wchar_t activeBuf[256];
-    GetPrivateProfileStringW(L"Profiles", L"Active", L"Default", activeBuf, 256, iniPath.c_str());
+    wchar_t activeBuf[256] = {};
+    GetPrivateProfileStringW(L"Profiles", L"Active", L"Default", activeBuf, _countof(activeBuf), iniPath.c_str());
     activeProfile = activeBuf;
 
-    wchar_t listBuf[2048];
-    GetPrivateProfileStringW(L"Profiles", L"List", L"Default", listBuf, 2048, iniPath.c_str());
+    wchar_t listBuf[2048] = {};
+    GetPrivateProfileStringW(L"Profiles", L"List", L"Default", listBuf, _countof(listBuf), iniPath.c_str());
 
     std::wstring listStr = listBuf;
     profiles.clear();
@@ -256,11 +335,23 @@ void Config::LoadProfiles(std::vector<std::wstring>& profiles, std::wstring& act
     if (profiles.empty()) {
         profiles.push_back(L"Default");
     }
+
+    // Ensure activeProfile matches an entry in profiles (case-insensitively)
+    bool foundActive = false;
+    for (const auto& p : profiles) {
+        if (_wcsicmp(p.c_str(), activeProfile.c_str()) == 0) {
+            activeProfile = p;
+            foundActive = true;
+            break;
+        }
+    }
+    if (!foundActive) {
+        activeProfile = profiles[0];
+    }
 }
 
 void Config::SaveProfiles(const std::vector<std::wstring>& profiles, const std::wstring& activeProfile) {
-    std::wstring appDir = GetAppDirectory();
-    std::wstring iniPath = appDir + L"\\settings.ini";
+    std::wstring iniPath = GetConfigDirectory() + L"\\settings.ini";
 
     std::wstring listStr;
     for (size_t i = 0; i < profiles.size(); ++i) {
@@ -278,11 +369,10 @@ bool Config::GetStartWithWindows() {
     HKEY hKey;
     LONG res = RegOpenKeyExW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Run", 0, KEY_READ, &hKey);
     if (res == ERROR_SUCCESS) {
-        wchar_t value[MAX_PATH];
-        DWORD size = sizeof(value);
-        res = RegQueryValueExW(hKey, L"QuickLauncher", nullptr, nullptr, (LPBYTE)value, &size);
+        DWORD size = 0;
+        res = RegQueryValueExW(hKey, L"QuickLauncher", nullptr, nullptr, nullptr, &size);
         RegCloseKey(hKey);
-        return (res == ERROR_SUCCESS);
+        return (res == ERROR_SUCCESS && size > 0);
     }
     return false;
 }
@@ -292,9 +382,8 @@ void Config::SetStartWithWindows(bool enable) {
     LONG res = RegOpenKeyExW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Run", 0, KEY_WRITE, &hKey);
     if (res == ERROR_SUCCESS) {
         if (enable) {
-            wchar_t buffer[MAX_PATH];
-            GetModuleFileNameW(NULL, buffer, MAX_PATH);
-            std::wstring val = L"\"" + std::wstring(buffer) + L"\"";
+            std::wstring exePath = GetExecutablePath();
+            std::wstring val = L"\"" + exePath + L"\"";
             RegSetValueExW(hKey, L"QuickLauncher", 0, REG_SZ, (const BYTE*)val.c_str(), (DWORD)((val.length() + 1) * sizeof(wchar_t)));
         } else {
             RegDeleteValueW(hKey, L"QuickLauncher");
@@ -304,14 +393,42 @@ void Config::SetStartWithWindows(bool enable) {
 }
 
 bool Config::LoadPinnedState() {
-    std::wstring appDir = GetAppDirectory();
-    std::wstring iniPath = appDir + L"\\settings.ini";
-    return GetPrivateProfileIntW(L"Window", L"Pinned", 0, iniPath.c_str()) != 0;
+    std::wstring iniPath = GetConfigDirectory() + L"\\settings.ini";
+    return ReadIniInt(L"Window", L"Pinned", 0, iniPath) != 0;
 }
 
 void Config::SavePinnedState(bool pinned) {
-    std::wstring appDir = GetAppDirectory();
-    std::wstring iniPath = appDir + L"\\settings.ini";
+    std::wstring iniPath = GetConfigDirectory() + L"\\settings.ini";
     WritePrivateProfileStringW(L"Window", L"Pinned", pinned ? L"1" : L"0", iniPath.c_str());
 }
 
+bool Config::LoadShowPath() {
+    std::wstring iniPath = GetConfigDirectory() + L"\\settings.ini";
+    return ReadIniInt(L"Window", L"ShowPath", 1, iniPath) != 0;
+}
+
+void Config::SaveShowPath(bool showPath) {
+    std::wstring iniPath = GetConfigDirectory() + L"\\settings.ini";
+    WritePrivateProfileStringW(L"Window", L"ShowPath", showPath ? L"1" : L"0", iniPath.c_str());
+}
+
+void Config::LoadClipboardSettings(bool& privateMode, int& expireDays, int& maxHistory, bool& clearOnExit, UINT& clipMod, UINT& clipVk) {
+    std::wstring iniPath = GetConfigDirectory() + L"\\settings.ini";
+    privateMode = GetPrivateProfileIntW(L"Clipboard", L"PrivateMode", 0, iniPath.c_str()) != 0;
+    expireDays = (int)GetPrivateProfileIntW(L"Clipboard", L"ExpireDays", 7, iniPath.c_str());
+    maxHistory = (int)GetPrivateProfileIntW(L"Clipboard", L"MaxHistory", 1000, iniPath.c_str());
+    if (maxHistory < 50) maxHistory = 50;
+    clearOnExit = GetPrivateProfileIntW(L"Clipboard", L"ClearOnExit", 0, iniPath.c_str()) != 0;
+    clipMod = (UINT)GetPrivateProfileIntW(L"Clipboard", L"HotkeyMod", MOD_CONTROL | MOD_SHIFT, iniPath.c_str());
+    clipVk = (UINT)GetPrivateProfileIntW(L"Clipboard", L"HotkeyVk", 'V', iniPath.c_str());
+}
+
+void Config::SaveClipboardSettings(bool privateMode, int expireDays, int maxHistory, bool clearOnExit, UINT clipMod, UINT clipVk) {
+    std::wstring iniPath = GetConfigDirectory() + L"\\settings.ini";
+    WritePrivateProfileStringW(L"Clipboard", L"PrivateMode", privateMode ? L"1" : L"0", iniPath.c_str());
+    WritePrivateProfileStringW(L"Clipboard", L"ExpireDays", std::to_wstring(expireDays).c_str(), iniPath.c_str());
+    WritePrivateProfileStringW(L"Clipboard", L"MaxHistory", std::to_wstring(maxHistory).c_str(), iniPath.c_str());
+    WritePrivateProfileStringW(L"Clipboard", L"ClearOnExit", clearOnExit ? L"1" : L"0", iniPath.c_str());
+    WritePrivateProfileStringW(L"Clipboard", L"HotkeyMod", std::to_wstring(clipMod).c_str(), iniPath.c_str());
+    WritePrivateProfileStringW(L"Clipboard", L"HotkeyVk", std::to_wstring(clipVk).c_str(), iniPath.c_str());
+}

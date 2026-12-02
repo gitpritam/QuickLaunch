@@ -19,6 +19,10 @@
 				<Option compiler="gcc-mingw32" />
 			</Target>
 		</Build>
+		<Compiler>
+			<Add option="-DUNICODE" />
+			<Add option="-D_UNICODE" />
+		</Compiler>
 		<Linker>
 			<Add library="gdi32" />
 			<Add library="user32" />
@@ -26,12 +30,31 @@
 			<Add library="comctl32" />
 			<Add library="ole32" />
 			<Add library="comdlg32" />
+			<Add library="shell32" />
+			<Add library="gdiplus" />
+			<Add library="uxtheme" />
 		</Linker>
+		<Unit filename="app.manifest" />
+		<Unit filename="BackupDialog.cpp" />
+		<Unit filename="BackupManager.cpp" />
+		<Unit filename="BackupManager.h" />
+		<Unit filename="ClipboardManager.cpp" />
+		<Unit filename="ClipboardManager.h" />
 		<Unit filename="Config.cpp" />
 		<Unit filename="Config.h" />
+		<Unit filename="DialogChrome.h" />
+		<Unit filename="Dialogs.cpp" />
+		<Unit filename="Dialogs.h" />
 		<Unit filename="LauncherItem.h" />
+		<Unit filename="LauncherActions.cpp" />
+		<Unit filename="LauncherRenderer.cpp" />
+		<Unit filename="LauncherRenderer.h" />
 		<Unit filename="LauncherWindow.cpp" />
 		<Unit filename="LauncherWindow.h" />
+		<Unit filename="SearchEngine.cpp" />
+		<Unit filename="SearchEngine.h" />
+		<Unit filename="Theme.cpp" />
+		<Unit filename="Theme.h" />
 		<Unit filename="TrayIcon.cpp" />
 		<Unit filename="TrayIcon.h" />
 		<Unit filename="main.cpp" />

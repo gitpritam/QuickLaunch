@@ -9,6 +9,7 @@ struct LauncherItem {
     std::wstring profile;
     HICON hIcon = nullptr;
     bool iconLoaded = false;
+    bool pathMissing = false;
     bool pinned = false;
     int launchCount = 0;
 };
